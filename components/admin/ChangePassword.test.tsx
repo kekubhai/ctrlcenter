@@ -3,11 +3,27 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "./Toast";
 import ChangePassword from "./ChangePassword";
+import ReauthDialog from "./ReauthDialog";
+import { requestReauth } from "./reauth";
+import { act } from "@testing-library/react";
 
 // The account's own password card (#423), on the account page, which is the
 // one place for it (#578). It mentions ADMIN_PASSWORD only to the account
 // that variable stands in for (#576).
 describe("ChangePassword", () => {
+  it("keeps the password form and its contents when Escape dismisses reauthentication", async () => {
+    const user = userEvent.setup();
+    render(<ToastProvider><ChangePassword /><ReauthDialog /></ToastProvider>);
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+    await user.type(screen.getByLabelText("Current password"), "old-secret");
+    let result: Promise<boolean>;
+    act(() => { result = requestReauth(); });
+    await screen.findByRole("dialog", { name: "Confirm it's you" });
+    await user.keyboard("{Escape}");
+    expect(await result!).toBe(false);
+    expect(screen.getByRole("dialog", { name: "Change password" })).toBeTruthy();
+    expect((screen.getByLabelText("Current password") as HTMLInputElement).value).toBe("old-secret");
+  });
   it("speaks to the account on its own page, with no mention of the admin", async () => {
     render(
       <ToastProvider>
